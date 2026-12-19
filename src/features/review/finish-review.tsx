@@ -22,6 +22,7 @@ import {
   type ReplyItem,
 } from './review-candidates';
 import type { GitHubDetails } from '../../lib/api';
+import { forgeName } from '../../lib/forge';
 import { openSettingsAt } from '../../lib/ui-store';
 import { getRepoPath } from '../../lib/api';
 import { mentionsAgent } from '../../lib/mentions';
@@ -32,7 +33,7 @@ import { MentionTextarea } from '../../components/comments/mention-textarea';
 import { PostReviewError, triggerClaude, useReviewActions, useReviewState, type ClaudeScope } from './review-state';
 import { useOwnPr } from '../../hooks/use-repo-state';
 import { PrSyncRow } from '../pr/pr-session';
-import { ApproveIcon, CheckIcon, ChevronDownIcon, CommentIcon, GitHubIcon, GitPullRequestIcon, RequestChangesIcon, SparkleIcon, type GlyphProps } from '../../components/ui/icon';
+import { ApproveIcon, CheckIcon, ChevronDownIcon, CommentIcon, RepoForgeIcon, GitPullRequestIcon, RequestChangesIcon, SparkleIcon, type GlyphProps } from '../../components/ui/icon';
 import { Spinner } from '../../components/icons/spinner';
 import { Popover } from '../../components/ui/popover';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
@@ -42,6 +43,7 @@ import { readDraft, writeDraft } from '../../components/comments/comment-form';
 import { isTerminalAgent, withoutTerminalSuffix } from '../claude/auto-reply-setting';
 import { appendSummary, dropSummaryDraft, useSummaryDraft } from './review-summary';
 import { useOpenReviewHandler } from '../../lib/review-keys';
+import { prWords } from '../../lib/repo-forge';
 
 interface FinishReviewProps {
   githubDetails: GitHubDetails | null;
@@ -205,7 +207,7 @@ function CandidateList(props: { items: CandidateItem[]; replies: ReplyItem[]; ex
                   'shrink-0 mt-0.5 px-1.5 rounded text-[10px] leading-4 font-medium',
                   item.draft ? 'bg-accent/15 text-accent' : 'bg-hover text-text-secondary',
                 )}
-                title={[item.draft ? 'In your GitHub review' : 'Not on GitHub yet. Tick it to post it.', item.viewLabel ? `Left in ${item.viewLabel}` : null].filter(Boolean).join('. ')}
+                title={[item.draft ? 'In your review' : 'Not posted yet. Tick it to post it.', item.viewLabel ? `Left in ${item.viewLabel}` : null].filter(Boolean).join('. ')}
               >
                 {item.draft ? 'Draft' : 'Diffity only'}
               </span>
@@ -215,7 +217,7 @@ function CandidateList(props: { items: CandidateItem[]; replies: ReplyItem[]; ex
       ))}
       {replies.length > 0 && (
         <div className="pb-1">
-          <div className="px-2 pt-1.5 pb-0.5 text-[11px] font-medium text-text-muted">Your replies on GitHub threads</div>
+          <div className="px-2 pt-1.5 pb-0.5 text-[11px] font-medium text-text-muted">Your replies on {prWords().name} threads</div>
           {replies.map((reply) => (
             <div key={reply.id} className="flex items-start gap-2 px-2 py-1" title="Posted with your review. Delete the draft to leave it out.">
               <span className="shrink-0 max-w-[45%] pt-px font-mono text-[11px] text-text-muted truncate" title={reply.filePath}>
@@ -433,7 +435,7 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
           const claude = review ? triggerClaude(review, claudeScope) : null;
           toast.success(message.title, {
             description: [message.description, claude].filter(Boolean).join('\n') || undefined,
-            action: result.dryRun ? undefined : { label: 'View on GitHub', onClick: () => void tauri.openUrl(url) },
+            action: result.dryRun ? undefined : { label: `View on ${forgeName(url)}`, onClick: () => void tauri.openUrl(url) },
           });
           reset();
         },
@@ -452,10 +454,10 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
       <button
         onClick={() => setOpen(!open)}
         className={badgeCount > 0 ? buttonPrimary : buttonOutline}
-        title={suggestion ? `${summaryAuthor(suggestion.agentName)} suggested a summary for #${pr.prNumber}` : badgeCount > 0 ? `${plural(badgeCount, 'comment')} ready to post to #${pr.prNumber}` : `Submit your review of pull request #${pr.prNumber}`}
+        title={suggestion ? `${summaryAuthor(suggestion.agentName)} suggested a summary for ${prWords().sigil}${pr.prNumber}` : badgeCount > 0 ? `${plural(badgeCount, 'comment')} ready to post to ${prWords().sigil}${pr.prNumber}` : `Submit your review of ${prWords().pr} ${prWords().sigil}${pr.prNumber}`}
       >
         <GitPullRequestIcon size="md" className={badgeCount > 0 ? 'text-white' : 'text-added'} />
-        <span className="@max-3xl/titlebar:hidden">Submit review</span> #{pr.prNumber}
+        <span className="@max-3xl/titlebar:hidden">Submit review</span> {prWords().sigil}{pr.prNumber}
         {badgeCount > 0 && (
           <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-white/25 text-[10px] font-semibold tabular-nums">
             {badgeCount}
@@ -467,7 +469,7 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
       <Popover open={open} onClose={close} anchorRef={ref} align="end" width={460} className="p-0">
         <div className="font-sans">
           <div className="px-4 pt-3.5 pb-3">
-            <div className="text-[13px] font-semibold text-text">Submit review · #{pr.prNumber}</div>
+            <div className="text-[13px] font-semibold text-text">Submit review · {prWords().sigil}{pr.prNumber}</div>
             <div className="text-xs text-text-secondary mt-0.5 truncate" title={pr.prTitle}>
               {postToGitHub ? headerLine(postCount, blockedCount, candidatesQuery.isLoading) : pendingCount > 0 ? `${plural(pendingCount, 'draft comment')}, private until you submit` : 'No draft comments'}
               {' · '}
@@ -514,7 +516,7 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
           <Section
             checked={postToGitHub}
             onToggle={() => setPostToGitHub(!postToGitHub)}
-            title={<><GitHubIcon size="sm" className="text-text-secondary" />Post to GitHub</>}
+            title={<><RepoForgeIcon size="sm" className="text-text-secondary" />Post to {forgeName(pr.prUrl)}</>}
           >
             {verdicts.length > 1 && <VerdictPicker options={verdicts} value={verdict} onChange={setVerdict} disabled={!postToGitHub} />}
           </Section>
@@ -556,7 +558,7 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
 
           {postError && postError.code !== 'pending_review_exists' && (
             <div role="alert" className="mx-4 mb-2 px-2.5 py-1.5 rounded-md bg-deleted/10 text-xs text-deleted whitespace-pre-wrap">
-              <span className="font-medium">Not posted to #{pr.prNumber}. </span>
+              <span className="font-medium">Not posted to {prWords().sigil}{pr.prNumber}. </span>
               {postError.message}
               {postError.review && ' Your comments are kept here; fix the problem and post again.'}
             </div>
@@ -602,7 +604,7 @@ function PullRequestReview(props: { pr: GitHubDetails; threads: CommentThread[];
       {confirmDiscard && (
         <ConfirmDialog
           title={`Discard ${plural(pendingCount, 'draft')}`}
-          message={`Delete the ${plural(pendingCount, 'draft comment')} in your review of #${pr.prNumber}? This can't be undone.`}
+          message={`Delete the ${plural(pendingCount, 'draft comment')} in your review of ${prWords().sigil}${pr.prNumber}? This can't be undone.`}
           confirmLabel="Discard"
           onConfirm={() => {
             setConfirmDiscard(false);

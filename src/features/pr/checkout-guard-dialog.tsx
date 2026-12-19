@@ -12,6 +12,7 @@ import { buttonOutline, buttonPrimary } from '../../components/ui/button-styles'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { AlertCircleIcon, CopyIcon } from '../../components/ui/icon';
 import { openTask } from '../tasks/task-menu';
+import { prWords, prLabel } from '../../lib/repo-forge';
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -212,8 +213,8 @@ export function CheckoutGuardDialog() {
   if (guard.kind === 'review') {
     return (
       <ConfirmDialog
-        title={`Open #${guard.number} in a worktree?`}
-        message={`An agent is reviewing #${guard.number}. Stop it and move the review into the worktree?`}
+        title={`Open ${prWords().sigil}${guard.number} in a worktree?`}
+        message={`An agent is reviewing ${prWords().sigil}${guard.number}. Stop it and move the review into the worktree?`}
         confirmLabel="Stop and open"
         tone="primary"
         onCancel={dismissGuard}
@@ -223,7 +224,7 @@ export function CheckoutGuardDialog() {
   }
 
   const branch = guard.status.branch ?? 'this commit';
-  const target = guard.kind === 'back' ? returnLabel(guard.point) : guard.kind === 'branch' ? guard.branch : `pull request ${guard.label}`;
+  const target = guard.kind === 'back' ? returnLabel(guard.point) : guard.kind === 'branch' ? guard.branch : `${prWords().pr} ${prLabel(guard.label)}`;
   const viewChanges = () => {
     dismissGuard();
     nav.toDiff('work');

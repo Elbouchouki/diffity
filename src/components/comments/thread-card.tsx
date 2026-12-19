@@ -10,7 +10,7 @@ import { agentCommentToAnswer, isTerminalAgent, useAutoReply, withoutTerminalSuf
 import { ThreadRun } from '../../features/claude/comment-run';
 import { AskClaudeThreadButton } from '../../features/claude/ask-claude-thread';
 import { useReviewState } from '../../features/review/review-state';
-import { EllipsisVerticalIcon, GitHubIcon, GitPullRequestIcon, SparkleIcon } from '../ui/icon';
+import { EllipsisVerticalIcon, RepoForgeIcon, GitPullRequestIcon, SparkleIcon } from '../ui/icon';
 import { Popover, useMenu } from '../ui/popover';
 import * as api from '../../lib/api';
 import { useDiffPr } from '../../hooks/use-repo-state';
@@ -26,6 +26,7 @@ import { uncommittedTwin } from '../layout/ref-menu';
 import { useReviewThreads } from '../../hooks/use-review-threads';
 import { AddressedBadge } from './addressed-badge';
 import { SeverityChip } from '../ui/thread-badge';
+import { prWords } from '../../lib/repo-forge';
 
 interface ThreadCardProps {
   thread: CommentThreadType;
@@ -93,7 +94,7 @@ function OriginBadge(props: { thread: CommentThreadType; prMode: boolean; prUrl:
   }
   if (thread.pending) {
     return (
-      <span className={cn(base, 'bg-fill text-text-secondary')} title={prMode ? 'In your GitHub review. Posted when you submit the review.' : 'Saved when you submit the review'}>
+      <span className={cn(base, 'bg-fill text-text-secondary')} title={prMode ? `In your ${prWords().name} review. Posted when you submit the review.` : 'Saved when you submit the review'}>
         Draft
       </span>
     );
@@ -101,18 +102,18 @@ function OriginBadge(props: { thread: CommentThreadType; prMode: boolean; prUrl:
   if (thread.githubThreadId) {
     if (prUrl) {
       return (
-        <a href={prUrl} className={cn(base, 'bg-added/12 text-added hover:underline')} title="Open the pull request on GitHub">
-          <GitHubIcon size={10} />
-          On GitHub
+        <a href={prUrl} className={cn(base, 'bg-added/12 text-added hover:underline')} title={`Open the ${prWords().pr} on ${prWords().name}`}>
+          <RepoForgeIcon size={10} />
+          On {prWords().name}
         </a>
       );
     }
-    return <span className={cn(base, 'bg-added/12 text-added')}><GitHubIcon size={10} />On GitHub</span>;
+    return <span className={cn(base, 'bg-added/12 text-added')}><RepoForgeIcon size={10} />On {prWords().name}</span>;
   }
   if (!prMode) {
     return null;
   }
-  return <span className={cn(base, 'bg-fill text-text-secondary')} title="Not on GitHub. It goes there only if you tick it in Submit review.">Diffity only</span>;
+  return <span className={cn(base, 'bg-fill text-text-secondary')} title={`Not on ${prWords().name}. It goes there only if you tick it in Submit review.`}>Diffity only</span>;
 }
 
 /**
@@ -193,7 +194,7 @@ export function ThreadCard(props: ThreadCardProps) {
   const promotedDraft = claudeThread ? sessionThreads?.find((item) => item.promotedFrom === thread.id) : undefined;
   const [composingPromote, setComposingPromote] = useState(false);
   const canPromote = review.promotePr !== null && claudeThread && !resolved && !!review.sessionId && !promotedDraft;
-  const promoteTitle = review.promoteBlocked ?? `Write a draft for your GitHub review from ${lastAgentName ?? 'the agent'}'s comment`;
+  const promoteTitle = review.promoteBlocked ?? `Write a draft for your ${prWords().name} review from ${lastAgentName ?? 'the agent'}'s comment`;
   const startPromote = () => {
     if (review.promoteBlocked) {
       return;
